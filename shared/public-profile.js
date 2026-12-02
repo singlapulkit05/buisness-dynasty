@@ -273,7 +273,16 @@ export function projectPublicBusinessDetail(u, businessId) {
     ],
     resources,
     branches: (b.branches || []).map(id => WORLD_REGIONS.find(r => r.id === id)?.name || id),
-    managerStatus: b.manager ? (b.manager === 'paused' ? 'Paused' : `Auto (${b.manager})`) : 'Manual',
+    managerStatus: b.manager
+      ? ({
+          upgrade: 'Auto (Main Level)',
+          upgrade_all: 'Auto (All Upgrades)',
+          upgrade_infra: 'Auto (Infrastructure)',
+          upgrade_efficiency: 'Auto (Efficiency)',
+          project: 'Auto (Projects)',
+          paused: 'Paused'
+        }[b.manager] || `Auto (${b.manager})`)
+      : 'Manual',
     supplyContractsSummary: contracts.map(ct => ({
       role: ct.supplierId === b.id ? 'Supplier' : 'Buyer',
       chain: getChain(ct.chainId)?.name || ct.chainId

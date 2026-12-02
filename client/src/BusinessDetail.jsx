@@ -348,15 +348,27 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
             <div className="line">
               <div><span className="eyebrow">AUTOMATION</span><h3>Auto-Manager</h3></div>
               <span className={b.manager && b.manager !== 'paused' ? 'badge-premium' : 'tag'}>
-                {b.manager ? (b.manager === 'paused' ? 'PAUSED' : 'ACTIVE') : 'NOT HIRED'}
+                {!b.manager
+                  ? 'NOT HIRED'
+                  : ({
+                      upgrade: 'MAIN LEVEL',
+                      upgrade_all: 'ALL UPGRADES',
+                      upgrade_infra: 'INFRASTRUCTURE',
+                      upgrade_efficiency: 'EFFICIENCY',
+                      project: x.kind === 'sports' ? 'AUTO-MATCH' : 'AUTO-PROJECT',
+                      paused: 'PAUSED'
+                    }[b.manager] || 'ACTIVE')}
               </span>
             </div>
-            <p className="muted">Automatically queues upgrades or restarts projects/matches while offline.</p>
+            <p className="muted">Automatically queues Main Level, Infrastructure, Efficiency, or all 3 upgrades together (plus projects/matches where available) while offline.</p>
             {!b.manager ? (
               <button onClick={() => act({ type: 'hireManager', target: b.id })}>Hire Manager · {money(x.price * 1.5)}</button>
             ) : (
               <div className="sort-pills">
-                <button className={b.manager === 'upgrade' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'upgrade' })}>Auto-Upgrade</button>
+                <button className={b.manager === 'upgrade_all' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'upgrade_all' })}>All 3 Upgrades</button>
+                <button className={b.manager === 'upgrade' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'upgrade' })}>Main: {m.upgrades[0]?.name || 'Level'}</button>
+                <button className={b.manager === 'upgrade_infra' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'upgrade_infra' })}>Infra: {m.upgrades[1]?.name || 'Infrastructure'}</button>
+                <button className={b.manager === 'upgrade_efficiency' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'upgrade_efficiency' })}>Eff: {m.upgrades[2]?.name || 'Efficiency'}</button>
                 {['project', 'sports'].includes(x.kind) && (
                   <button className={b.manager === 'project' ? 'active' : ''} onClick={() => act({ type: 'managerMode', target: b.id, mode: 'project' })}>Auto-{x.kind === 'sports' ? 'Match' : 'Project'}</button>
                 )}

@@ -178,6 +178,34 @@ const pushNotif = (s, type, title, detail, t) => {
     s.notifications = [{ id: `${type}-${t}-${(s.notifications || []).length}`, type, title, detail, at: t, read: false }, ...(s.notifications || [])].slice(0, 50);
 };
 
+function pickManagerUpgrade(x, b, cash, mode) {
+    if (mode === 'upgrade') {
+        const primary = upgradeSpec(x, b, 'level');
+        if (primary.curLv < primary.spec.max) {
+            return D(cash).gte(primary.cost) ? primary : null;
+        }
+        return pickManagerUpgrade(x, b, cash, 'upgrade_all');
+    }
+
+    const keys =
+        mode === 'upgrade_infra'
+            ? ['infra']
+            : mode === 'upgrade_efficiency'
+              ? ['efficiency']
+              : ['level', 'infra', 'efficiency'];
+
+    const candidates = keys
+        .map(k => upgradeSpec(x, b, k))
+        .filter(info => info.curLv < info.spec.max && D(cash).gte(info.cost));
+
+    if (!candidates.length) return null;
+    candidates.sort((a, z) => {
+        const diff = D(a.cost).cmp(D(z.cost));
+        return diff !== 0 ? diff : a.curLv - z.curLv;
+    });
+    return candidates[0];
+}
+
 function finish(s, t, c) {
     if (s.pending && s.pending.end <= t) {
         const p = s.pending;
@@ -211,17 +239,18 @@ function finish(s, t, c) {
             !s.merger?.inputs.includes(b.id)
         ) {
             const x = find(c.businesses, b.type);
-            if (b.manager === 'upgrade' && b.level < x.maxLevel) {
-                const info = upgradeSpec(x, b, 'level');
-                if (D(s.cash).gte(info.cost)) {
-                    s.cash = D(s.cash).minus(info.cost).toString();
-                    b.job = { kind: 'upgrade', key: 'level', end: t + info.duration };
-                }
-            } else if (b.manager === 'project' && ['project', 'sports'].includes(x.kind)) {
+            if (b.manager === 'project' && ['project', 'sports'].includes(x.kind)) {
                 const cost = D(x.price).times(.2);
                 if (D(s.cash).gte(cost)) {
                     s.cash = D(s.cash).minus(cost).toString();
                     b.job = { kind: 'project', end: t + 300000, reward: cost.times(1.5).toString() };
+                }
+            } else if (['upgrade', 'upgrade_all', 'upgrade_infra', 'upgrade_efficiency'].includes(b.manager)) {
+                const info = pickManagerUpgrade(x, b, s.cash, b.manager);
+                if (info) {
+                    s.cash = D(s.cash).minus(info.cost).toString();
+                    b.job = { kind: 'upgrade', key: info.spec.key, end: t + info.duration };
+                    b.history = [{ type: 'upgrade_start', detail: `Manager started ${info.spec.name} → Lv ${info.nextLv}`, at: t }, ...(b.history || [])].slice(0, 25);
                 }
             }
         }
@@ -725,7 +754,7 @@ export function apply(state, a, t, c = defaultCatalog) {
             if (a.mode === 'project' && !['project', 'sports'].includes(x.kind)) {
                 throw Error('Not available for this business');
             }
-            if (!['upgrade', 'project', 'paused'].includes(a.mode)) {
+            if (!['upgrade', 'upgrade_all', 'upgrade_infra', 'upgrade_efficiency', 'project', 'paused'].includes(a.mode)) {
                 throw Error('Invalid manager mode');
             }
             b.manager = a.mode;
@@ -1147,7 +1176,7 @@ export function apply(state, a, t, c = defaultCatalog) {
     if (!deltaCash.isZero()) {
         const catMap = {
             buyBusiness: 'business', sellBusiness: 'business', upgrade: 'business', upgradeBiz: 'business',
-            buyExtra: 'business', project: 'business', merge: 'business', hireManager: 'business', expand: 'business',
+            buyExtra: 'business', project: 'business', merge: 'business', hireManager: 'business', managerMode: 'business', expand: 'business',
             upgradeStorage: 'asset',
             trade: a.category === 'properties' ? 'property' : a.category === 'assets' ? 'asset' : 'invest'
         };
