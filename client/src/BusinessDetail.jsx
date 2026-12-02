@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import GameArt from './GameArt.jsx';
 import BusinessHqScene from './BusinessHqScene.jsx';
+import { AnimatedNumber, AnimatedProgressBar } from './components/animated/AnimatedPrimitives.jsx';
 import { money } from '../../shared/format.js';
 import { getBusinessModel } from '../../shared/business-models.js';
 import { getBusinessHqTier } from '../../shared/business-hq.js';
@@ -70,7 +71,9 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
       />
 
       <section className="company-income-box" style={{ textAlign: 'center', marginBottom: 14 }}>
-        <strong className={netNum >= 0 ? 'green' : 'negative'} style={{ fontSize: 22 }}>{netNum >= 0 ? '+' : ''}{money(sim.netProfit)}/hr</strong>
+        <strong className={netNum >= 0 ? 'green' : 'negative'} style={{ fontSize: 22 }}>
+          {netNum >= 0 ? '+' : ''}<AnimatedNumber value={sim.netProfit} duration={420} />/hr
+        </strong>
         <div className="muted" style={{ fontSize: 12 }}>Net hourly profit ({sim.margin.toFixed(1)}% margin) · {m.subtitle}</div>
       </section>
 
@@ -105,10 +108,15 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
           <section className={`biz-card kind-${x.kind}`}>
             <h3>Operations &amp; Boosters</h3>
             {b.job ? (
-              <>
+              <div style={{ marginBottom: 10 }}>
                 <p>Active: <b>{b.job.kind}{b.job.key ? ` (${b.job.key})` : ''}</b> · {dur(b.job.end - s.at)}</p>
+                {b.job.start && b.job.end > b.job.start && (
+                  <div style={{ marginBottom: 8 }}>
+                    <AnimatedProgressBar value={Math.max(0, s.at - b.job.start)} max={Math.max(1, b.job.end - b.job.start)} barClass="bar-blue" label="Active job progress" />
+                  </div>
+                )}
                 {rewardButton('Skip time', 'jobSkip', b.id)}
-              </>
+              </div>
             ) : (
               <p className="muted">Idle — ready for upgrades or contracts.</p>
             )}
@@ -184,12 +192,12 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
           <section className="pred-card">
             <span className="eyebrow">REAL-TIME FINANCIAL PREDICTION</span>
             <h3>Projected Impact</h3>
-            <div className="profile-kv"><span>Estimated Revenue</span><strong className="green">+{money(pred.revenue)}/hr</strong></div>
-            <div className="profile-kv"><span>Estimated Expenses</span><strong className="negative">-{money(pred.expenses)}/hr</strong></div>
+            <div className="profile-kv"><span>Estimated Revenue</span><strong className="green">+<AnimatedNumber value={pred.revenue} duration={220} />/hr</strong></div>
+            <div className="profile-kv"><span>Estimated Expenses</span><strong className="negative">-<AnimatedNumber value={pred.expenses} duration={220} />/hr</strong></div>
             <div className="profile-kv">
               <span>Estimated Net Profit</span>
               <strong className={predNetNum >= 0 ? 'green' : 'negative'}>
-                {predNetNum >= 0 ? '+' : ''}{money(pred.netProfit)}/hr
+                {predNetNum >= 0 ? '+' : ''}<AnimatedNumber value={pred.netProfit} duration={220} />/hr
                 {hasChanges && ` (${deltaPred >= 0 ? '+' : ''}${money(deltaPred)})`}
               </strong>
             </div>
@@ -371,7 +379,7 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
             ].map(([lbl, pct, cls]) => (
               <div key={lbl} className="dist-row">
                 <div className="line"><span>{lbl}</span><strong>{pct.toFixed(1)}%</strong></div>
-                <div className="dist-track"><div className={`dist-fill ${cls}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></div>
+                <AnimatedProgressBar value={pct} max={100} barClass={cls} label={lbl} />
               </div>
             ))}
             <div className="profile-kv"><span>Profit Margin</span><strong className={sim.margin >= 0 ? 'green' : 'negative'}>{sim.margin.toFixed(1)}%</strong></div>

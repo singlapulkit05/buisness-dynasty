@@ -3,6 +3,7 @@ import { money } from '../../shared/format.js';
 import { netWorth } from '../../shared/engine.js';
 import { RESEARCH_NODES, evaluateAchievements } from '../../shared/engagement.js';
 import { api } from './storage.js';
+import { AnimatedProgressBar } from './components/animated/AnimatedPrimitives.jsx';
 
 const dur = ms => {
   const n = Math.max(0, Math.ceil(ms / 1000));
@@ -79,7 +80,7 @@ export default function EngagementView({ s, c, online, act, onBack, onOpenProfil
             const reqsMet = node.requires.every(r => completedResearch.has(r));
             const canAfford = Number(s.cash) >= node.cost;
             return (
-              <section key={node.id} className="upgrade-preview-card">
+              <section key={node.id} className={`upgrade-preview-card ${inProg ? 'research-node-active' : ''}`}>
                 <div className="line">
                   <div>
                     <span className="eyebrow">{unlocked ? 'UNLOCKED' : inProg ? 'IN PROGRESS' : 'TECHNOLOGY'}</span>
@@ -124,7 +125,7 @@ export default function EngagementView({ s, c, online, act, onBack, onOpenProfil
                   {a.claimed ? '✓ Claimed' : `+${money(a.rewardCash)}`}
                 </span>
               </div>
-              <progress max={a.target} value={a.cur} style={{ width: '100%' }} />
+              <AnimatedProgressBar max={a.target} value={a.cur} barClass={a.claimed || a.done ? 'bar-green' : 'bar-blue'} label={a.title} />
               <div className="line muted" style={{ fontSize: 12, marginTop: 4 }}>
                 <span>{a.cur.toLocaleString()} / {a.target.toLocaleString()}</span>
                 {a.done && !a.claimed && (

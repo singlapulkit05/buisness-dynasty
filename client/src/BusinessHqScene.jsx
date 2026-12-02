@@ -1,6 +1,8 @@
 import React from 'react';
 import GameArt from './GameArt.jsx';
 import { getBusinessHqTier } from '../../shared/business-hq.js';
+import { useVisibleAnimation } from './hooks/useVisibleAnimation.js';
+import { AnimatedProgressBar } from './components/animated/AnimatedPrimitives.jsx';
 
 export default function BusinessHqScene({
   type,
@@ -16,9 +18,10 @@ export default function BusinessHqScene({
 }) {
   const hq = getBusinessHqTier(type, level);
   const blockCount = Math.min(6, Math.max(1, hq.tier + Math.floor((infra - 1) / 4)));
+  const { ref, active } = useVisibleAnimation();
 
   return (
-    <section className={`hq-scene hq-tier-${hq.tier}`} style={{ '--hq-color': color }}>
+    <section ref={ref} className={`hq-scene hq-tier-${hq.tier} ${active ? '' : 'scene-offscreen'}`} style={{ '--hq-color': color }}>
       <div className="line" style={{ alignItems: 'flex-start' }}>
         <div>
           <span className="eyebrow">
@@ -30,12 +33,12 @@ export default function BusinessHqScene({
             {branches > 0 ? ` · ${branches} branches` : ''}
           </p>
         </div>
-        <span className={busy ? 'badge-pending' : 'lv-badge'}>{busy ? 'ACTIVE JOB' : 'OPERATIONAL'}</span>
+        <span className={`${busy ? 'badge-pending hq-ambient-active' : 'lv-badge'}`}>{busy ? 'ACTIVE JOB' : 'OPERATIONAL'}</span>
       </div>
 
       <div className="hq-skyline" aria-hidden="true">
         <div className="hq-main-tower">
-          <div className="hq-logo-badge" style={{ background: color }}>
+          <div className={`hq-logo-badge ${busy ? 'hq-ambient-active' : ''}`} style={{ background: color }}>
             <GameArt id={type} />
           </div>
           <div className="hq-floors">
@@ -52,9 +55,12 @@ export default function BusinessHqScene({
       </div>
 
       {hq.nextTierAt && !isPreview && (
-        <div className="line muted" style={{ fontSize: 11, marginTop: 8 }}>
-          <span>Next visual transformation: <b>{hq.nextStageTitle}</b> at Lv {hq.nextTierAt}</span>
-          <span>{Math.min(100, Math.round((level / hq.nextTierAt) * 100))}%</span>
+        <div style={{ marginTop: 8 }}>
+          <div className="line muted" style={{ fontSize: 11, marginBottom: 4 }}>
+            <span>Next visual transformation: <b>{hq.nextStageTitle}</b> at Lv {hq.nextTierAt}</span>
+            <span>{Math.min(100, Math.round((level / hq.nextTierAt) * 100))}%</span>
+          </div>
+          <AnimatedProgressBar value={level} max={hq.nextTierAt} barClass="bar-blue" label="Next visual HQ tier progress" />
         </div>
       )}
     </section>

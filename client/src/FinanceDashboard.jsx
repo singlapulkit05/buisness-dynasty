@@ -4,6 +4,7 @@ import { money } from '../../shared/format.js';
 import { financialStatement, FINANCIAL_TIME } from '../../shared/engine.js';
 import { currentEconomyEvent, recentEconomyEvents } from '../../shared/economy-events.js';
 import { buildNetWorthSeries } from '../../shared/market-impact.js';
+import { AnimatedNumber, AnimatedCreditGauge } from './components/animated/AnimatedPrimitives.jsx';
 
 export default function FinanceDashboard({ s, c, onBack, act }) {
   const [cat, setCat] = useState('all');
@@ -75,7 +76,7 @@ export default function FinanceDashboard({ s, c, onBack, act }) {
 
       <section className="card-networth">
         <span className="eyebrow">BALANCE SHEET</span>
-        <h2>{money(fs.netWorth)}</h2>
+        <h2><AnimatedNumber value={fs.netWorth} showDelta /></h2>
         <div className="profile-kv"><span>Cash</span><strong>{money(fs.cash)}</strong></div>
         <div className="profile-kv"><span>Businesses (Valuation)</span><strong>{money(fs.bizVal)}</strong></div>
         <div className="profile-kv"><span>Real Estate</span><strong>{money(fs.propVal)}</strong></div>
@@ -151,6 +152,7 @@ export default function FinanceDashboard({ s, c, onBack, act }) {
               <div><span className="eyebrow">LOANS &amp; CREDIT</span><h3>Personal Credit Line</h3></div>
               <span className="lv-badge" title="Credit score range: 300–850. Repaying loans >= $5,000 improves your score.">Score {score}</span>
             </div>
+            <AnimatedCreditGauge score={score} />
             <div className="profile-kv"><span>Available Credit</span><strong>{money(availCredit)}</strong></div>
             <div className="profile-kv"><span>Outstanding Principal</span><strong className="negative">{money(fs.loanPrincipal)}</strong></div>
             <div className="profile-kv"><span>Accrued Interest</span><strong className="negative">{money(fs.loanAccrued)}</strong></div>

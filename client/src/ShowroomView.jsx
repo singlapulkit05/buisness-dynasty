@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import GameArt from './GameArt.jsx';
 import { money } from '../../shared/format.js';
+import { useVisibleAnimation } from './hooks/useVisibleAnimation.js';
+import { AnimatedProgressBar } from './components/animated/AnimatedPrimitives.jsx';
 import './showroom.css';
 
 const CATS = [
@@ -41,8 +43,10 @@ export default function ShowroomView({
   const [q, setQ] = useState('');
   const [sortBy, setSortBy] = useState('price_desc');
   const [lightbox, setLightbox] = useState(false);
+  const [lbZoom, setLbZoom] = useState(false);
 
   const touchStart = useRef(null);
+  const { ref: sceneVisRef, active: sceneActive } = useVisibleAnimation();
   const meta = CATS.find(x => x.id === catId) || CATS[0];
 
   // Owned items strictly derived from ownedMap or ownedProperties
@@ -82,6 +86,15 @@ export default function ShowroomView({
 
   useEffect(() => {
     if (viewMode !== 'showroom' || ownedItems.length <= 1) return;
+    const prevIt = ownedItems[(curIndex - 1 + ownedItems.length) % ownedItems.length];
+    const nextIt = ownedItems[(curIndex + 1) % ownedItems.length];
+    for (const it of [prevIt, nextIt]) {
+      const src = it?.localImage || it?.imageUrl;
+      if (src && typeof Image !== 'undefined') {
+        const img = new Image();
+        img.src = src;
+      }
+    }
     const onKey = e => {
       if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
@@ -90,6 +103,10 @@ export default function ShowroomView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [viewMode, curIndex, ownedItems.length, lightbox]);
+
+  const catCatalogTotal = catId === 'properties'
+    ? (c.properties || []).filter(p => !p.legacy || (ownedProperties[p.id] || 0) > 0).length
+    : (c.assets || []).filter(a => (a.category || 'legacy') === catId && (!a.legacy || (ownedMap[a.id] || 0) > 0)).length;
 
   const cap = meta.storageKey && storage ? (storage[meta.storageKey] ?? null) : null;
   const isLocked = selected && catId !== 'properties' ? lockedAssets.includes(selected.id) : false;
@@ -150,6 +167,15 @@ export default function ShowroomView({
             </button>
           )}
         </div>
+        {catCatalogTotal > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="line muted" style={{ fontSize: 11, marginBottom: 4 }}>
+              <span>{meta.label} Collection Progress</span>
+              <span>{ownedItems.length} / {catCatalogTotal}</span>
+            </div>
+            <AnimatedProgressBar value={ownedItems.length} max={catCatalogTotal} barClass="bar-purple" label={`${meta.label} collection progress`} />
+          </div>
+        )}
       </div>
 
       {ownedItems.length === 0 ? (
@@ -163,7 +189,7 @@ export default function ShowroomView({
         </section>
       ) : viewMode === 'showroom' && selected ? (
         <div className="showroom-layout">
-          <div className="showroom-stage-card">
+          <div ref={sceneVisRef} className={`showroom-stage-card ${sceneActive ? '' : 'scene-offscreen'}`}>
             <div
               className={`showroom-scene ${meta.sceneClass}`}
               onTouchStart={e => {
@@ -181,8 +207,16 @@ export default function ShowroomView({
                 }
               }}
             >
+              {catId === 'aircraft' && (
+                <div key={`doors-${catId}`} className="hangar-doors" aria-hidden="true">
+                  <div className="hangar-door hangar-door-left" />
+                  <div className="hangar-door hangar-door-right" />
+                </div>
+              )}
+              {catId === 'paintings' && <div className="art-spotlight" aria-hidden="true" />}
+              {catId === 'jewels' && <div key={`glint-${selected.id}`} className="vault-glint" aria-hidden="true" />}
               <span className="showroom-counter">{curIndex + 1} / {ownedItems.length}</span>
-              <button type="button" className="showroom-zoom-btn" onClick={() => setLightbox(true)} aria-label="Inspect full-screen image">
+              <button type="button" className="showroom-zoom-btn" onClick={() => { setLbZoom(false); setLightbox(true); }} aria-label="Inspect full-screen image">
                 Inspect 🔍
               </button>
               {ownedItems.length > 1 && (
@@ -191,7 +225,7 @@ export default function ShowroomView({
                   <button type="button" className="showroom-nav-btn next" onClick={() => step(1)} aria-label="Next item">›</button>
                 </>
               )}
-              <div key={`${selected.id}-${slideDir}`} className={`showroom-vehicle-wrap slide-${meta.animCat}-${slideDir}`}>
+              <div key={`${selected.id}-${slideDir}`} className={`showroom-vehicle-wrap slide-${meta.animCat}-${slideDir} ${catId === 'yachts' ? 'showroom-float' : ''}`}>
                 <GameArt id={selected.id} item={selected} wide />
               </div>
               <div className="showroom-floor-shadow" />
@@ -297,10 +331,22 @@ export default function ShowroomView({
           <section style={{ width: 'min(95vw, 760px)', textAlign: 'left' }} onClick={e => e.stopPropagation()}>
             <div className="line" style={{ marginBottom: 10 }}>
               <strong>{selected.name}</strong>
-              <button className="secondary small" onClick={() => setLightbox(false)}>Close ✕</button>
+              <div className="buttons" style={{ gap: 6, flex: 'none' }}>
+                <button className="secondary small" onClick={() => setLbZoom(z => !z)}>{lbZoom ? '1.0× Reset' : '1.65× Zoom'}</button>
+                <button className="secondary small" onClick={() => setLightbox(false)}>Close ✕</button>
+              </div>
             </div>
-            <div className="showroom-scene scene-cars" style={{ borderRadius: 14, minHeight: 320 }}>
-              <div className="showroom-vehicle-wrap" style={{ height: 280 }}>
+            <div className={`showroom-scene ${meta.sceneClass}`} style={{ borderRadius: 14, minHeight: 320, overflow: 'hidden' }}>
+              <div
+                className="showroom-vehicle-wrap"
+                style={{
+                  height: 280,
+                  transform: lbZoom ? 'scale(1.65)' : 'scale(1)',
+                  transition: 'transform 260ms cubic-bezier(.16, 1, .3, 1)',
+                  cursor: lbZoom ? 'zoom-out' : 'zoom-in'
+                }}
+                onClick={() => setLbZoom(z => !z)}
+              >
                 <GameArt id={selected.id} item={selected} wide />
               </div>
             </div>

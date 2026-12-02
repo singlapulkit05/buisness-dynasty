@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export function parseRoute(pathname = '/') {
   const path = String(pathname || '/').replace(/\/+$/, '') || '/';
@@ -94,9 +94,14 @@ export function useRoute() {
   const [pathname, setPathname] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
+  const [direction, setDirection] = useState('tab');
+  const scrollMap = useRef(new Map());
 
   useEffect(() => {
-    const onPop = () => setPathname(window.location.pathname);
+    const onPop = () => {
+      setDirection('back');
+      setPathname(window.location.pathname);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -104,10 +109,18 @@ export function useRoute() {
   const navigate = useCallback((to, { replace = false } = {}) => {
     if (typeof window === 'undefined') return;
     if (window.location.pathname === to) return;
+    const prevPath = window.location.pathname;
+    scrollMap.current.set(prevPath, window.scrollY || 0);
+    const prevDepth = prevPath.split('/').filter(Boolean).length;
+    const nextDepth = String(to).split('/').filter(Boolean).length;
+    setDirection(nextDepth > prevDepth ? 'forward' : nextDepth < prevDepth ? 'back' : 'tab');
     window.history[replace ? 'replaceState' : 'pushState'](null, '', to);
     setPathname(to);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    const savedY = scrollMap.current.get(to);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: nextDepth <= prevDepth && savedY ? savedY : 0, behavior: 'auto' });
+    });
   }, []);
 
-  return { route: parseRoute(pathname), navigate };
+  return { route: parseRoute(pathname), navigate, direction };
 }

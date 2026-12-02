@@ -1,0 +1,280 @@
+/* Business Dynasty — Centralized Motion Design System (Phase 1) */
+
+:root {
+  --dur-press: 100ms;
+  --dur-hover: 160ms;
+  --dur-select: 200ms;
+  --dur-tooltip: 150ms;
+  --dur-dropdown: 200ms;
+  --dur-modal: 250ms;
+  --dur-tab: 250ms;
+  --dur-page: 300ms;
+  --dur-dash: 400ms;
+  --dur-vehicle: 540ms;
+  --dur-upgrade: 950ms;
+  --dur-purchase: 1200ms;
+  --dur-milestone: 1900ms;
+
+  --ease-standard: cubic-bezier(.22, 1, .36, 1);
+  --ease-expressive: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* Reduced & Minimal motion mode overrides */
+[data-motion="reduced"] .view-dir-forward,
+[data-motion="reduced"] .view-dir-back,
+[data-motion="reduced"] .view-dir-tab,
+[data-motion="reduced"] .dash-stagger > *,
+[data-motion="reduced"] .celebration-banner,
+[data-motion="reduced"] .ps-light-sweep,
+[data-motion="reduced"] .scene-yachts::after,
+[data-motion="reduced"] .showroom-float,
+[data-motion="reduced"] .hq-ambient-active,
+[data-motion="minimal"] .view-dir-forward,
+[data-motion="minimal"] .view-dir-back,
+[data-motion="minimal"] .view-dir-tab,
+[data-motion="minimal"] .dash-stagger > *,
+[data-motion="minimal"] .celebration-banner,
+[data-motion="minimal"] .ps-light-sweep,
+[data-motion="minimal"] .scene-yachts::after,
+[data-motion="minimal"] .showroom-float,
+[data-motion="minimal"] .hq-ambient-active {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-dir-forward,
+  .view-dir-back,
+  .view-dir-tab,
+  .dash-stagger > *,
+  .celebration-banner,
+  .ps-light-sweep,
+  .scene-yachts::after,
+  .showroom-float,
+  .hq-ambient-active {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+[data-motion="reduced"],
+[data-motion="minimal"] {
+  --dur-hover: 0ms;
+  --dur-select: 0ms;
+  --dur-modal: 80ms;
+  --dur-tab: 0ms;
+  --dur-page: 0ms;
+  --dur-dash: 0ms;
+  --dur-vehicle: 80ms;
+}
+
+/* Pause continuous ambient animations when backgrounded, offscreen, or disabled */
+[data-ambient-paused="true"] .scene-yachts::after,
+[data-ambient-paused="true"] .showroom-float,
+[data-ambient-paused="true"] .hq-ambient-active,
+.scene-offscreen .scene-yachts::after,
+.scene-offscreen .showroom-float,
+.scene-offscreen .hq-ambient-active {
+  animation-play-state: paused !important;
+}
+
+/* Directional Page Transitions */
+@media (prefers-reduced-motion: no-preference) {
+  .view-dir-forward { animation: bdSlideForward var(--dur-page) var(--ease-expressive) both; }
+  .view-dir-back { animation: bdSlideBack var(--dur-page) var(--ease-expressive) both; }
+  .view-dir-tab { animation: bdFadeTab var(--dur-tab) var(--ease-standard) both; }
+
+  .dash-stagger > * {
+    animation: bdStaggerUp var(--dur-dash) var(--ease-expressive) both;
+  }
+  .dash-stagger > *:nth-child(1) { animation-delay: 25ms; }
+  .dash-stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .dash-stagger > *:nth-child(3) { animation-delay: 115ms; }
+  .dash-stagger > *:nth-child(4) { animation-delay: 160ms; }
+  .dash-stagger > *:nth-child(5) { animation-delay: 205ms; }
+
+  @keyframes bdSlideForward {
+    from { opacity: 0; transform: translateX(18px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes bdSlideBack {
+    from { opacity: 0; transform: translateX(-18px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes bdFadeTab {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bdStaggerUp {
+    from { opacity: 0; transform: translateY(10px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+/* Animated Financial Numbers & 30s Delta Pill */
+.anim-num-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cash-delta-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: deltaFloat 2.1s var(--ease-expressive) forwards;
+}
+.cash-delta-pill.up { background: #d1fae5; color: #065f46; }
+.cash-delta-pill.down { background: #fee2e2; color: #991b1b; }
+
+@keyframes deltaFloat {
+  0% { opacity: 0; transform: translateY(4px) scale(0.92); }
+  15% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-2px); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+
+/* Desktop Expandable Sidebar */
+.desktop-sidebar {
+  transition: width var(--dur-page) var(--ease-expressive), padding var(--dur-page) var(--ease-expressive);
+}
+@media (min-width: 1024px) {
+  .desktop-sidebar.collapsed {
+    width: 74px;
+    padding: 18px 8px;
+  }
+  .desktop-sidebar.collapsed .sidebar-brand strong,
+  .desktop-sidebar.collapsed .sidebar-label-text {
+    display: none;
+  }
+  .desktop-sidebar .sidebar-link {
+    gap: 10px;
+    justify-content: flex-start;
+  }
+  .desktop-sidebar.collapsed .sidebar-link {
+    justify-content: center;
+    padding: 10px 6px;
+  }
+}
+
+/* Enhanced PS Studios Startup Sweep */
+.ps-light-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.08) 50%, transparent 70%);
+  animation: psSweep 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.ps-splash-exit {
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity 280ms ease, transform 280ms ease;
+}
+.ps-asset-status {
+  margin-top: 18px;
+}
+.ps-skip-hint {
+  display: block;
+  margin-top: 10px;
+  font-size: 11px;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+@keyframes psSweep {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(60%); }
+}
+
+/* Credit Score Gauge */
+.credit-gauge-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 4px;
+}
+.credit-gauge-svg {
+  width: min(100%, 240px);
+  height: auto;
+}
+.credit-gauge-arc,
+.credit-gauge-needle {
+  transition: stroke-dashoffset 650ms var(--ease-expressive), transform 650ms var(--ease-expressive);
+}
+
+/* Hangar Doors & Yacht Float & Vault & Art Spotlight */
+.hangar-doors {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+}
+.hangar-door {
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-aircraft .hangar-door-left {
+    animation: hangarOpenLeft 900ms var(--ease-expressive) forwards;
+  }
+  .scene-aircraft .hangar-door-right {
+    animation: hangarOpenRight 900ms var(--ease-expressive) forwards;
+  }
+  .scene-yachts .showroom-vehicle-wrap.showroom-float {
+    animation: yachtBob 4.2s ease-in-out infinite;
+  }
+  .art-spotlight {
+    position: absolute;
+    inset: -20% 15% auto;
+    height: 75%;
+    background: radial-gradient(ellipse at top, rgba(254, 243, 199, 0.72), transparent 72%);
+    pointer-events: none;
+    animation: spotlightBreathe 5s ease-in-out infinite alternate;
+  }
+  .vault-glint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+    pointer-events: none;
+    animation: vaultSweep 3.4s ease-in-out 1;
+  }
+}
+@keyframes hangarOpenLeft {
+  0% { opacity: 0.92; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(-100%); }
+}
+@keyframes hangarOpenRight {
+  0% { opacity: 0.92; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+@keyframes yachtBob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(0.4deg); }
+}
+@keyframes spotlightBreathe {
+  from { opacity: 0.55; transform: scaleX(0.95); }
+  to { opacity: 0.92; transform: scaleX(1.05); }
+}
+@keyframes vaultSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* HQ Operational Pulse & Research Node Active Pulse */
+@media (prefers-reduced-motion: no-preference) {
+  .hq-ambient-active {
+    animation: hqBeacon 2.4s ease-in-out infinite alternate;
+  }
+  .research-node-active {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+}
+@keyframes hqBeacon {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
