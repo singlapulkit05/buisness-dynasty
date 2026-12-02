@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import GameArt from '../../GameArt.jsx';
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber.js';
 import { money } from '../../../../shared/format.js';
@@ -69,18 +69,22 @@ export function AnimatedCreditGauge({ score = 680 }) {
   );
 }
 
+const BASE = import.meta.env.BASE_URL || '/';
 const PRELOAD_ART = [
-  '/art/logo.svg',
-  '/art/home.svg',
-  '/art/business.svg',
-  '/art/invest.svg',
-  '/art/property.svg',
-  '/art/assets.svg'
+  `${BASE}game-art/logo.svg`,
+  `${BASE}game-art/home.svg`,
+  `${BASE}game-art/business.svg`,
+  `${BASE}game-art/invest.svg`,
+  `${BASE}game-art/property.svg`,
+  `${BASE}game-art/assets.svg`
 ];
 
 export function AnimatedSplashOverlay({ version, onComplete }) {
   const [skipping, setSkipping] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const doneRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -92,21 +96,23 @@ export function AnimatedSplashOverlay({ version, onComplete }) {
       img.src = src;
     }
     const timer = setTimeout(() => {
-      if (alive) {
+      if (alive && !doneRef.current) {
+        doneRef.current = true;
         setSkipping(true);
-        setTimeout(() => alive && onComplete(), 380);
+        setTimeout(() => alive && onCompleteRef.current?.(), 380);
       }
     }, 4200);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [onComplete]);
+  }, []);
 
   function skipNow() {
-    if (skipping) return;
+    if (doneRef.current) return;
+    doneRef.current = true;
     setSkipping(true);
-    setTimeout(onComplete, 260);
+    setTimeout(() => onCompleteRef.current?.(), 260);
   }
 
   return (
