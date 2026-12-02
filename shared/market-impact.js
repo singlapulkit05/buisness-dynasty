@@ -105,13 +105,13 @@ export function buildNetWorthSeries(s, currentNetWorth) {
   if (ledger.length === 0) {
     return { ready: false, points: [] };
   }
-  const latestCash = ledger.at(-1) ? Number(ledger.at(-1).newCash || s.cash || 0) : Number(s.cash || 0);
-  const nonCashAssets = nw - latestCash;
+  const curCash = Number(s.cash || 0);
+  const nonCashAssets = nw - curCash;
   const points = ledger.slice(-24).map(entry => ({
     at: entry.at,
     cash: Number(entry.newCash || 0),
     estNetWorth: Math.max(0, Number(entry.newCash || 0) + nonCashAssets)
   }));
-  points.push({ at: s.at || Date.now(), cash: Number(s.cash || 0), estNetWorth: nw });
+  points.push({ at: s.at || Date.now(), cash: curCash, estNetWorth: nw });
   return { ready: points.length >= 2, points };
 }

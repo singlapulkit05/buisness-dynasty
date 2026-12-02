@@ -1166,8 +1166,11 @@ export function apply(state, a, t, c = defaultCatalog) {
     return s;
 }
 
-export function financialStatement(state, c = defaultCatalog) {
+export function financialStatement(state, c = defaultCatalog, opts = {}) {
     const s = normalizeState(state);
+    const liveQuotes = opts?.liveQuotes || null;
+    const extraReservedCash = D(opts?.reservedCash || '0');
+    const unitPrice = x => D(liveQuotes?.[x.id]?.price ?? price(x, s.at));
     const cash = D(s.cash);
     let bizVal = D(0), bizRev = D(0), bizExp = D(0), bizNet = D(0);
     const businessRows = s.businesses.map(b => {
@@ -1180,11 +1183,14 @@ export function financialStatement(state, c = defaultCatalog) {
         return { id: b.id, type: b.type, name: b.name, level: b.level, val: val.toString(), ...sim };
     });
 
+    const marketById = new Map();
+    for (const x of [...c.stocks, ...c.crypto]) marketById.set(x.id, x);
+
     let investVal = D(0), divRev = D(0);
     for (const x of [...c.stocks, ...c.crypto]) {
         const qty = s.holdings?.[x.id] || 0;
         if (qty > 0) {
-            investVal = investVal.plus(D(price(x, s.at)).times(qty));
+            investVal = investVal.plus(unitPrice(x).times(qty));
             if (x.dividend) {
                 const pct = (qty / stockTotalShares(x)) * 100;
                 const bonus = 1 + getOwnershipTier(pct).divBonus;
@@ -1192,6 +1198,20 @@ export function financialStatement(state, c = defaultCatalog) {
             }
         }
     }
+
+    // Open limit/stop orders reserve spendable cash (buy) or shares/coins (sell)
+    let orderReservedCash = D(0);
+    for (const ord of (s.orders || [])) {
+        if (ord.side === 'buy') {
+            orderReservedCash = orderReservedCash.plus(D(ord.targetPrice || '0').times(ord.qty || 0));
+        } else if (ord.side === 'sell') {
+            const item = marketById.get(ord.item);
+            if (item && (ord.qty || 0) > 0) {
+                investVal = investVal.plus(unitPrice(item).times(ord.qty));
+            }
+        }
+    }
+    const reservedCash = orderReservedCash.plus(extraReservedCash);
 
     let propVal = D(0), propRev = D(0);
     for (const p of c.properties) {
@@ -1224,7 +1244,7 @@ export function financialStatement(state, c = defaultCatalog) {
         loanHourly = loanHourly.plus(rem.times(D(ln.rate).div(100)).times(hourYears));
     }
 
-    const totalAssets = cash.plus(savBal).plus(bizVal).plus(investVal).plus(propVal).plus(assetVal);
+    const totalAssets = cash.plus(reservedCash).plus(savBal).plus(bizVal).plus(investVal).plus(propVal).plus(assetVal);
     const liabilities = loanPrincipal.plus(loanAccrued);
     const netWorthVal = totalAssets.minus(liabilities);
     const grossRev = bizRev.plus(propRev).plus(divRev).plus(savHourly);
@@ -1233,6 +1253,7 @@ export function financialStatement(state, c = defaultCatalog) {
 
     return {
         cash: cash.toString(),
+        reservedCash: reservedCash.toString(),
         savings: savBal.toString(),
         apy,
         savHourly: savHourly.toString(),
@@ -1256,31 +1277,6 @@ export function financialStatement(state, c = defaultCatalog) {
     };
 }
 
-export function netWorth(s, c = defaultCatalog) {
-    let n = D(s.cash).plus(s.banking?.savings || '0');
-
-    for (const ln of (s.banking?.loans || [])) {
-        n = n.minus(ln.remaining || '0').minus(ln.accruedInterest || '0');
-    }
-
-    for (const b of s.businesses) {
-        n = n.plus(businessValuation(b, c));
-    }
-
-    for (const x of [...c.stocks, ...c.crypto]) {
-        n = n.plus(
-            D(price(x, s.at))
-                .times(s.holdings?.[x.id] || 0)
-        );
-    }
-
-    for (const k of ['properties', 'assets']) {
-        for (const x of c[k]) {
-            n = n.plus(
-                D(x.price).times(s[k]?.[x.id] || 0)
-            );
-        }
-    }
-
-    return n.toString();
+export function netWorth(s, c = defaultCatalog, opts = {}) {
+    return financialStatement(s, c, opts).netWorth;
 }

@@ -10,7 +10,7 @@ const dur = ms => {
   return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60].map(x => String(x).padStart(2, '0')).join(':');
 };
 
-export default function EngagementView({ s, c, online, act, onBack, onOpenProfile, initialTab = 'research' }) {
+export default function EngagementView({ s, c, online, act, onBack, onOpenProfile, initialTab = 'research', liveQuotes = null, reservedCash = 0 }) {
   const [sub, setSub] = useState(initialTab);
   const [leaders, setLeaders] = useState([]);
   const [lbErr, setLbErr] = useState('');
@@ -21,7 +21,7 @@ export default function EngagementView({ s, c, online, act, onBack, onOpenProfil
   const [network, setNetwork] = useState(null);
   const [netLoading, setNetLoading] = useState(false);
 
-  const nwNum = Number(netWorth(s, c));
+  const nwNum = Number(netWorth(s, c, { liveQuotes, reservedCash }));
   const achs = evaluateAchievements(s, c, nwNum);
   const completedResearch = new Set(s.research?.completed || []);
   const activeResearch = s.research?.active;

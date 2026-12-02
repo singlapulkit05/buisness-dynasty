@@ -781,7 +781,8 @@ app.post(
             });
         }
 
-        res.json(snapshot(updated));
+        const escrowMap = await getAuctionEscrowMap([updated._id]);
+        res.json({ ...snapshot(updated), auctionEscrow: escrowMap.get(String(updated._id)) || '0' });
     })
 );
 
@@ -1162,20 +1163,38 @@ app.delete(
     })
 );
 
+async function getAuctionEscrowMap(userIds = []) {
+    const out = new Map();
+    if (!userIds.length) return out;
+    const rows = await Auction.find({
+        status: { $in: ['active', 'settling'] },
+        highestBidderId: { $in: userIds },
+        highestBidAmount: { $ne: null }
+    }).select('highestBidderId highestBidAmount').lean();
+    for (const r of rows) {
+        const k = String(r.highestBidderId);
+        const prev = out.get(k) || '0';
+        out.set(k, new Decimal(prev).plus(r.highestBidAmount || '0').toString());
+    }
+    return out;
+}
+
 app.get(
     '/api/leaderboard',
     auth,
     wrap(async (req, res) => {
         const players = await User.find(
             { role: { $ne: 'admin' }, state: { $exists: true }, 'privacy.showOnLeaderboard': { $ne: false } },
-            'username state premium premiumUntil privacy'
+            '_id username state premium premiumUntil privacy'
         ).lean();
+        const liveQuotes = marketCache ? serializeQuotes(marketCache) : null;
+        const escrowMap = await getAuctionEscrowMap(players.map(p => p._id));
         const now = Date.now();
         const rows = players
             .map(u => {
                 try {
                     const st = normalizeState(u.state);
-                    const nw = Number(netWorth(st, catalog));
+                    const nw = Number(netWorth(st, catalog, { liveQuotes, reservedCash: escrowMap.get(String(u._id)) || '0' }));
                     const isPrem = !!u.premium && (!u.premiumUntil || new Date(u.premiumUntil).getTime() > now);
                     return {
                         username: u.username,
@@ -1263,6 +1282,8 @@ app.get(
             'username state premium premiumUntil privacy'
         ).limit(15).lean();
 
+        const liveQuotes = marketCache ? serializeQuotes(marketCache) : null;
+        const escrowMap = await getAuctionEscrowMap(users.map(u => u._id));
         const now = Date.now();
         res.json({
             items: users.map(u => {
@@ -1272,7 +1293,7 @@ app.get(
                     username: u.username,
                     level: st.level || 1,
                     premium: isPrem,
-                    netWorth: u.privacy?.showFinancials === false ? null : Number(netWorth(st, catalog))
+                    netWorth: u.privacy?.showFinancials === false ? null : Number(netWorth(st, catalog, { liveQuotes, reservedCash: escrowMap.get(String(u._id)) || '0' }))
                 };
             })
         });
@@ -1298,13 +1319,14 @@ app.get(
             return res.status(404).json({ error: 'Player profile not found or private' });
         }
         const liveQuotes = marketCache ? serializeQuotes(marketCache) : null;
-        const [activeAucs, followerCount] = await Promise.all([
+        const [activeAucs, followerCount, escrowMap] = await Promise.all([
             Auction.find({ sellerId: u._id, status: 'active' }).limit(20).lean(),
-            User.countDocuments({ following: u._id })
+            User.countDocuments({ following: u._id }),
+            getAuctionEscrowMap([u._id])
         ]);
         const isFollowing = (req.user.following || []).some(id => String(id) === String(u._id));
         const isRival = (req.user.rivals || []).some(id => String(id) === String(u._id));
-        res.json(buildPublicProfileSummary(u, { liveQuotes, auctions: activeAucs, followerCount, isFollowing, isRival }));
+        res.json(buildPublicProfileSummary(u, { liveQuotes, reservedCash: escrowMap.get(String(u._id)) || '0', auctions: activeAucs, followerCount, isFollowing, isRival }));
     })
 );
 
@@ -1464,9 +1486,10 @@ app.get(
             ? await User.find({ _id: { $in: allIds }, role: { $ne: 'admin' } }, '_id username state privacy identity following').lean()
             : [];
         const liveQuotes = marketCache ? serializeQuotes(marketCache) : null;
+        const escrowMap = await getAuctionEscrowMap(docs.map(d => d._id));
         const projectBrief = u => {
             if (u.privacy?.showOnLeaderboard === false) return null;
-            const summary = buildPublicProfileSummary(u, { liveQuotes });
+            const summary = buildPublicProfileSummary(u, { liveQuotes, reservedCash: escrowMap.get(String(u._id)) || '0' });
             const isMutual = (u.following || []).some(id => String(id) === String(req.user._id));
             return {
                 username: summary.username,
@@ -1550,8 +1573,9 @@ app.get(
         const target = await loadPublicPlayer(req.params.username);
         if (!target) return res.status(404).json({ error: 'Player profile not found or private' });
         const liveQuotes = marketCache ? serializeQuotes(marketCache) : null;
-        const viewerSummary = buildPublicProfileSummary({ ...req.user.toObject(), privacy: normalizePrivacy() }, { liveQuotes });
-        const targetSummary = buildPublicProfileSummary(target, { liveQuotes });
+        const escrowMap = await getAuctionEscrowMap([req.user._id, target._id]);
+        const viewerSummary = buildPublicProfileSummary({ ...req.user.toObject(), privacy: normalizePrivacy() }, { liveQuotes, reservedCash: escrowMap.get(String(req.user._id)) || '0' });
+        const targetSummary = buildPublicProfileSummary(target, { liveQuotes, reservedCash: escrowMap.get(String(target._id)) || '0' });
         res.json(compareProfiles(viewerSummary, targetSummary));
     })
 );
@@ -2821,7 +2845,11 @@ app.post(
             }
         }
 
-        res.json({ auction: serializeAuction(updatedAuc, req.user._id), cloud: snapshot(req.user) });
+        const escrowMap = await getAuctionEscrowMap([req.user._id]);
+        res.json({
+            auction: serializeAuction(updatedAuc, req.user._id),
+            cloud: { ...snapshot(req.user), auctionEscrow: escrowMap.get(String(req.user._id)) || '0' }
+        });
     })
 );
 

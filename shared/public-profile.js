@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { catalog, stockTotalShares, getOwnershipTier } from './catalog.js';
-import { normalizeState, netWorth, businessRate, price, propertyMetrics } from './engine.js';
+import { normalizeState, financialStatement, businessRate, price, propertyMetrics } from './engine.js';
 import { getBusinessModel } from './business-models.js';
 import { simulateBusiness, businessValuation } from './business-sim.js';
 import { RESEARCH_NODES, WORLD_REGIONS, ACHIEVEMENTS, evaluateAchievements } from './engagement.js';
@@ -58,13 +58,14 @@ export function propGroup(x) {
   return cleaned || 'Other';
 }
 
-export function buildPublicProfileSummary(u, { rankPos = null, liveQuotes = null, auctions = [], followerCount = 0, isFollowing = false, isRival = false } = {}) {
+export function buildPublicProfileSummary(u, { rankPos = null, liveQuotes = null, reservedCash = 0, auctions = [], followerCount = 0, isFollowing = false, isRival = false } = {}) {
   const st = normalizeState(u.state || {});
   const priv = normalizePrivacy(u.privacy);
   const identity = normalizeIdentity(u.identity);
   const now = Date.now();
   const isPrem = Boolean(u.premium) && (!u.premiumUntil || new Date(u.premiumUntil).getTime() > now);
-  const nw = Number(netWorth(st, catalog));
+  const fs = financialStatement(st, catalog, { liveQuotes, reservedCash });
+  const nw = Number(fs.netWorth);
   const rank = getEmpireRank(nw);
 
   let hourlyProfit = 0;
@@ -74,17 +75,13 @@ export function buildPublicProfileSummary(u, { rankPos = null, liveQuotes = null
     hourlyProfit += Number(businessRate(st, b, st.at, catalog));
   }
 
-  let investVal = 0;
+  const investVal = Number(fs.investVal);
   let stakesCount = 0;
-  for (const x of [...catalog.stocks, ...catalog.crypto]) {
+  for (const x of catalog.stocks) {
     const qty = st.holdings?.[x.id] || 0;
     if (qty > 0) {
-      const p = Number(liveQuotes?.[x.id]?.price ?? price(x, st.at));
-      investVal += p * qty;
-      if (x.dividend !== undefined || catalog.stocks.some(s => s.id === x.id)) {
-        const pct = (qty / stockTotalShares(x)) * 100;
-        if (pct >= 10) stakesCount++;
-      }
+      const pct = (qty / stockTotalShares(x)) * 100;
+      if (pct >= 10) stakesCount++;
     }
   }
 

@@ -6,11 +6,11 @@ import { currentEconomyEvent, recentEconomyEvents } from '../../shared/economy-e
 import { buildNetWorthSeries } from '../../shared/market-impact.js';
 import { AnimatedNumber, AnimatedCreditGauge } from './components/animated/AnimatedPrimitives.jsx';
 
-export default function FinanceDashboard({ s, c, onBack, act }) {
+export default function FinanceDashboard({ s, c, onBack, act, liveQuotes = null, reservedCash = 0 }) {
   const [cat, setCat] = useState('all');
   const [savAmt, setSavAmt] = useState('10000');
   const [loanAmt, setLoanAmt] = useState('25000');
-  const fs = financialStatement(s, c);
+  const fs = financialStatement(s, c, { liveQuotes, reservedCash });
   const nwSeries = buildNetWorthSeries(s, fs.netWorth);
   const ev = currentEconomyEvent(s.at);
   const news = recentEconomyEvents(s.at, 4);
@@ -78,6 +78,9 @@ export default function FinanceDashboard({ s, c, onBack, act }) {
         <span className="eyebrow">BALANCE SHEET</span>
         <h2><AnimatedNumber value={fs.netWorth} showDelta /></h2>
         <div className="profile-kv"><span>Cash</span><strong>{money(fs.cash)}</strong></div>
+        {Number(fs.reservedCash || 0) > 0 && (
+          <div className="profile-kv"><span>Reserved Funds (Orders &amp; Escrow)</span><strong>{money(fs.reservedCash)}</strong></div>
+        )}
         <div className="profile-kv"><span>Businesses (Valuation)</span><strong>{money(fs.bizVal)}</strong></div>
         <div className="profile-kv"><span>Real Estate</span><strong>{money(fs.propVal)}</strong></div>
         <div className="profile-kv"><span>Stocks &amp; Crypto</span><strong>{money(fs.investVal)}</strong></div>
