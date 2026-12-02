@@ -31,6 +31,104 @@ export function AnimatedProgressBar({ value = 0, max = 100, barClass = 'bar-gree
   );
 }
 
+export function AnimatedNetWorthChart({ series }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+  if (!series?.ready || !series.points?.length) {
+    return (
+      <div className="nw-chart-box">
+        <span className="eyebrow">NET WORTH HISTORY</span>
+        <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
+          Complete a couple of transactions to plot your recorded net worth history.
+        </p>
+      </div>
+    );
+  }
+
+  const pts = series.points;
+  const vals = pts.map(p => p.estNetWorth);
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const rawSpan = rawMax - rawMin;
+  // Pad flat or nearly flat curves so minor trades don't draw a false full-height cliff
+  const minBand = Math.max(10, rawMax * 0.004);
+  const pad = Math.max(rawSpan * 0.15, (minBand - rawSpan) * 0.5, 0);
+  const lo = Math.max(0, rawMin - pad);
+  const hi = Math.max(lo + 1, rawMax + pad);
+  const span = hi - lo;
+
+  const firstVal = vals[0];
+  const lastVal = vals[vals.length - 1];
+  const netDelta = lastVal - firstVal;
+  const netPct = firstVal > 0 ? (netDelta / firstVal) * 100 : 0;
+  const up = netDelta >= 0;
+  const stroke = up ? '#059669' : '#dc2626';
+
+  const W = 320;
+  const padLeft = 6;
+  const plotW = 236;
+  const X = i => padLeft + (i / Math.max(1, pts.length - 1)) * plotW;
+  const Y = v => 10 + ((hi - v) / span) * 66;
+
+  const lineCoords = pts.map((p, idx) => `${X(idx).toFixed(1)},${Y(p.estNetWorth).toFixed(1)}`);
+  const linePath = lineCoords.map((xy, i) => `${i === 0 ? 'M' : 'L'}${xy}`).join(' ');
+  const areaPath = `${linePath} L${X(pts.length - 1).toFixed(1)},80 L${X(0).toFixed(1)},80 Z`;
+
+  const activeIdx = hoverIdx !== null ? Math.min(pts.length - 1, Math.max(0, hoverIdx)) : pts.length - 1;
+  const activePt = pts[activeIdx];
+  const startDate = new Date(pts[0].at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const endDate = new Date(pts[pts.length - 1].at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <div className="nw-chart-box">
+      <div className="line" style={{ marginBottom: 4 }}>
+        <span className="eyebrow">RECORDED TREND ({pts.length} PTS)</span>
+        <span className={up ? 'green' : 'negative'} style={{ fontSize: 11 }}>
+          {up ? '+' : '−'}{money(Math.abs(netDelta))} ({up ? '+' : ''}{netPct.toFixed(2)}%)
+        </span>
+      </div>
+      <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>
+        {new Date(activePt.at).toLocaleString()} · Est. <b>{money(activePt.estNetWorth)}</b>
+      </div>
+      <svg
+        className="nw-spark"
+        viewBox={`0 0 ${W} 96`}
+        role="img"
+        aria-label="Recorded net worth trend chart"
+        onPointerMove={e => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const relX = ((e.clientX - rect.left) / rect.width) * W;
+          const idx = Math.round(((relX - padLeft) / plotW) * (pts.length - 1));
+          setHoverIdx(Math.max(0, Math.min(pts.length - 1, idx)));
+        }}
+        onPointerLeave={() => setHoverIdx(null)}
+      >
+        <defs>
+          <linearGradient id="nwAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={stroke} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+        {[0, 0.5, 1].map((f, i) => {
+          const v = hi - span * f;
+          const y = Y(v);
+          return (
+            <g key={i}>
+              <line x1={padLeft} x2={padLeft + plotW} y1={y} y2={y} stroke="#cbd5e1" strokeDasharray="3 3" strokeWidth="0.7" />
+              <text x={padLeft + plotW + 6} y={y + 3} fontSize="9" fill="#64748b">{money(v)}</text>
+            </g>
+          );
+        })}
+        <path d={areaPath} fill="url(#nwAreaGrad)" />
+        <path d={linePath} fill="none" stroke={stroke} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <line x1={X(activeIdx)} x2={X(activeIdx)} y1="10" y2="80" stroke={stroke} strokeDasharray="2 2" strokeWidth="0.9" />
+        <circle cx={X(activeIdx)} cy={Y(activePt.estNetWorth)} r="3.4" fill={stroke} stroke="#ffffff" strokeWidth="1.2" />
+        <text x={padLeft} y="93" fontSize="9" fill="#64748b">{startDate}</text>
+        <text x={padLeft + plotW} y="93" fontSize="9" textAnchor="end" fill="#64748b">{endDate}</text>
+      </svg>
+    </div>
+  );
+}
+
 export function AnimatedCreditGauge({ score = 680 }) {
   const clamped = Math.min(850, Math.max(300, Number(score) || 680));
   const pct = (clamped - 300) / (850 - 300);
