@@ -42,6 +42,23 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
   const netNum = Number(sim.netProfit);
   const predNetNum = Number(pred.netProfit);
   const hasChanges = m.controls.some(ctrl => Number(draft[ctrl.key]) !== Number(b.settings?.[ctrl.key]));
+  const activeUpgSpec = b.job?.kind === 'upgrade' ? (m.upgrades.find(u => u.key === (b.job.key || 'level')) || m.upgrades[0]) : null;
+  const activeUpgCurLv = activeUpgSpec ? (b.upgrades?.[activeUpgSpec.key] ?? (activeUpgSpec.key === 'level' ? b.level : 1)) : null;
+  const activeJobLabel = b.job
+    ? b.job.kind === 'upgrade' && activeUpgSpec
+      ? `${activeUpgSpec.name} → Lv ${activeUpgCurLv + 1}`
+      : (m.projectLabel || 'Project / Match')
+    : null;
+  const managerModeLabel = !b.manager
+    ? null
+    : ({
+        upgrade: `Main (${m.upgrades[0]?.name || 'Level'})`,
+        upgrade_all: 'All 3 Upgrades',
+        upgrade_infra: `Infra (${m.upgrades[1]?.name || 'Infrastructure'})`,
+        upgrade_efficiency: `Eff (${m.upgrades[2]?.name || 'Efficiency'})`,
+        project: x.kind === 'sports' ? 'Auto-Match' : 'Auto-Project',
+        paused: 'Paused'
+      }[b.manager] || b.manager);
 
   const pts = [...(b.statsHistory || [])].reverse();
   const chartMax = Math.max(1, ...pts.map(p => Math.max(p.rev, p.exp, Math.abs(p.net))));
@@ -109,11 +126,16 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
             <h3>Operations &amp; Boosters</h3>
             {b.job ? (
               <div style={{ marginBottom: 10 }}>
-                <p>Active: <b>{b.job.kind}{b.job.key ? ` (${b.job.key})` : ''}</b> · {dur(b.job.end - s.at)}</p>
+                <p>Active: <b>{activeJobLabel}</b> · {dur(b.job.end - s.at)}</p>
                 {b.job.start && b.job.end > b.job.start && (
                   <div style={{ marginBottom: 8 }}>
                     <AnimatedProgressBar value={Math.max(0, s.at - b.job.start)} max={Math.max(1, b.job.end - b.job.start)} barClass="bar-blue" label="Active job progress" />
                   </div>
+                )}
+                {b.manager && b.manager !== 'paused' && (
+                  <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                    Auto-Manager ({managerModeLabel}) will start the next upgrade immediately when this timer finishes.
+                  </p>
                 )}
                 {rewardButton('Skip time', 'jobSkip', b.id)}
               </div>
@@ -271,9 +293,32 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
 
       {sub === 'upgrades' && (
         <>
+          {b.job && (
+            <section className="biz-card">
+              <div className="line">
+                <div>
+                  <span className="eyebrow">ACTIVE UPGRADE / JOB</span>
+                  <h3>{activeJobLabel}</h3>
+                </div>
+                <span className="badge-pending">{dur(b.job.end - s.at)}</span>
+              </div>
+              {b.job.start && b.job.end > b.job.start && (
+                <div style={{ margin: '8px 0' }}>
+                  <AnimatedProgressBar value={Math.max(0, s.at - b.job.start)} max={Math.max(1, b.job.end - b.job.start)} barClass="bar-blue" label="Active upgrade progress" />
+                </div>
+              )}
+              {b.manager && b.manager !== 'paused' && (
+                <p className="muted" style={{ fontSize: 12, margin: '4px 0 8px' }}>
+                  Auto-Manager ({managerModeLabel}) is active — next upgrade starts automatically at 00:00:00.
+                </p>
+              )}
+              {rewardButton('Skip time', 'jobSkip', b.id)}
+            </section>
+          )}
           {m.upgrades.map(u => {
             const pv = previewUpgrade(s, b, u.key, s.at, c);
             const maxed = pv.curLv >= u.max;
+            const isThisJob = b.job?.kind === 'upgrade' && (b.job.key || 'level') === u.key;
             const dRev = Number(pv.after.revenue) - Number(pv.before.revenue);
             const dExp = Number(pv.after.expenses) - Number(pv.before.expenses);
             const dNet = Number(pv.deltaProfit);
@@ -284,7 +329,9 @@ export default function BusinessDetail({ s, b, x, c, bizColor, onBack, act, rewa
                     <span className="eyebrow">UPGRADE CATEGORY</span>
                     <h3>{u.name}</h3>
                   </div>
-                  <span className="lv-badge">Lv {pv.curLv} → {maxed ? 'MAX' : pv.nextLv}</span>
+                  <span className={isThisJob ? 'badge-pending' : 'lv-badge'}>
+                    {isThisJob ? `UPGRADING · ${dur(b.job.end - s.at)}` : `Lv ${pv.curLv} → ${maxed ? 'MAX' : pv.nextLv}`}
+                  </span>
                 </div>
                 <p className="muted">{u.desc}</p>
                 {!maxed && (

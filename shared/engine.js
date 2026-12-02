@@ -243,13 +243,13 @@ function finish(s, t, c) {
                 const cost = D(x.price).times(.2);
                 if (D(s.cash).gte(cost)) {
                     s.cash = D(s.cash).minus(cost).toString();
-                    b.job = { kind: 'project', end: t + 300000, reward: cost.times(1.5).toString() };
+                    b.job = { kind: 'project', start: t, end: t + 300000, reward: cost.times(1.5).toString() };
                 }
             } else if (['upgrade', 'upgrade_all', 'upgrade_infra', 'upgrade_efficiency'].includes(b.manager)) {
                 const info = pickManagerUpgrade(x, b, s.cash, b.manager);
                 if (info) {
                     s.cash = D(s.cash).minus(info.cost).toString();
-                    b.job = { kind: 'upgrade', key: info.spec.key, end: t + info.duration };
+                    b.job = { kind: 'upgrade', key: info.spec.key, start: t, end: t + info.duration };
                     b.history = [{ type: 'upgrade_start', detail: `Manager started ${info.spec.name} → Lv ${info.nextLv}`, at: t }, ...(b.history || [])].slice(0, 25);
                 }
             }
@@ -605,6 +605,7 @@ export function apply(state, a, t, c = defaultCatalog) {
             b.job = {
                 kind: 'upgrade',
                 key: info.spec.key,
+                start: t,
                 end: t + info.duration
             };
             b.history = [{ type: 'upgrade_start', detail: `Started ${info.spec.name} → Lv ${info.nextLv}`, at: t }, ...(b.history || [])].slice(0, 25);
@@ -725,6 +726,7 @@ export function apply(state, a, t, c = defaultCatalog) {
 
             b.job = {
                 kind: 'project',
+                start: t,
                 end: t + 300000,
                 reward: cost.times(1.5).toString()
             };
